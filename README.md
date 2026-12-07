@@ -4,6 +4,8 @@
 
 See [design.md](./design.md) for the complete formal data model, invariants **I1–I8**, transition laws **M1–M5**, and privacy architecture.
 
+Built with Gemini 4 Neon (High) in Antigravity.
+
 ---
 
 ## Highlights
@@ -103,7 +105,3 @@ npm run typecheck:worker
 npm run typecheck:web
 npm run build:web
 ```
-
----
-
-Built with Gemini 4 Neon (High) in Antigravity.
