@@ -27,6 +27,7 @@ import {
   parseInitialSession,
   saveOwnerToken,
   sendHumanAction,
+  subscribeNamespace,
   subscribeWorkspace,
   updateShare,
   type SessionMode,
@@ -59,18 +60,20 @@ export function App() {
   const [showNewForm, setShowNewForm] = useState(false);
   const [pasteToken, setPasteToken] = useState("");
 
+  const applyWorkspaces = useCallback((list: WorkspaceListItem[]) => {
+    setWorkspaces(list);
+    setActiveWsId(prev => prev ?? (list.length > 0 ? list[0].workspaceId : null));
+  }, []);
+
   const refreshList = useCallback(async () => {
     if (session.kind !== "owner") return;
     try {
       const res = await listWorkspaces(session.token);
-      setWorkspaces(res.workspaces);
-      if (!activeWsId && res.workspaces.length > 0) {
-        setActiveWsId(res.workspaces[0].workspaceId);
-      }
+      applyWorkspaces(res.workspaces);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     }
-  }, [session, activeWsId]);
+  }, [session, applyWorkspaces]);
 
   const refreshActive = useCallback(async () => {
     if (!activeWsId) {
@@ -95,6 +98,11 @@ export function App() {
   useEffect(() => {
     refreshList();
   }, [refreshList]);
+
+  useEffect(() => {
+    if (session.kind !== "owner") return;
+    return subscribeNamespace(session.token, applyWorkspaces, refreshList);
+  }, [session, applyWorkspaces, refreshList]);
 
   useEffect(() => {
     setReplayRev(null);

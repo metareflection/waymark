@@ -31,6 +31,44 @@ export class NamespaceDO extends DurableObject<Env> {
     this.engine = new NamespaceEngine(new CloudflareSqlAdapter(ctx.storage.sql));
   }
 
+  private broadcastList(): void {
+    const sockets = this.ctx.getWebSockets();
+    if (sockets.length === 0) return;
+    const msg = JSON.stringify({
+      type: "workspaces",
+      workspaces: this.engine.listWorkspaces(),
+    });
+    for (const ws of sockets) {
+      try {
+        ws.send(msg);
+      } catch {
+        // Closed socket will be cleaned up automatically
+      }
+    }
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server, ["owner"]);
+      server.send(
+        JSON.stringify({
+          type: "workspaces",
+          workspaces: this.engine.listWorkspaces(),
+        })
+      );
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response("Not Found", { status: 404 });
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (message === "ping") {
+      ws.send("pong");
+    }
+  }
+
   async initNamespace(nsId: string, nsSecret: string): Promise<void> {
     await this.engine.init(nsId, nsSecret);
   }
@@ -48,7 +86,9 @@ export class NamespaceDO extends DurableObject<Env> {
     title: string,
     rootQuestion: string
   ): Promise<WorkspaceListItem> {
-    return this.engine.registerWorkspace(wsId, title, rootQuestion);
+    const item = this.engine.registerWorkspace(wsId, title, rootQuestion);
+    this.broadcastList();
+    return item;
   }
 
   async updateSummary(
@@ -64,10 +104,12 @@ export class NamespaceDO extends DurableObject<Env> {
     }
   ): Promise<void> {
     this.engine.updateWorkspaceSummary(wsId, patch);
+    this.broadcastList();
   }
 
   async removeWorkspace(wsId: string): Promise<void> {
     this.engine.removeWorkspace(wsId);
+    this.broadcastList();
   }
 
   async listWorkspaces(): Promise<WorkspaceListItem[]> {
@@ -457,6 +499,9 @@ function createCloudflareBackend(env: Env): RuntimeBackend {
       const u = new URL(req.url);
       u.searchParams.set("tag", tag);
       return wsStub(wsId).fetch(new Request(u.toString(), req));
+    },
+    async upgradeNamespaceWebSocket(req, nsId) {
+      return nsStub(nsId).fetch(req);
     },
   };
 }

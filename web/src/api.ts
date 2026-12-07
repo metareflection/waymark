@@ -320,3 +320,99 @@ export function subscribeWorkspace(
     if (pollTimer !== null) window.clearInterval(pollTimer);
   };
 }
+
+/**
+ * Subscribe to real-time namespace workspace-list updates via NamespaceDO
+ * Hibernatable WebSocket, with visibility-aware polling + focus fallback.
+ */
+export function subscribeNamespace(
+  nsToken: string,
+  onWorkspaces: (workspaces: WorkspaceListItem[]) => void,
+  onNeedRefresh: () => void
+): () => void {
+  let closed = false;
+  let everOpened = false;
+  let ws: WebSocket | null = null;
+  let pollTimer: number | null = null;
+  let reconnectTimer: number | null = null;
+
+  const stopPolling = () => {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  };
+
+  const startFallbackPolling = () => {
+    if (closed || pollTimer !== null) return;
+    pollTimer = window.setInterval(() => {
+      if (!closed && document.visibilityState === "visible") {
+        onNeedRefresh();
+      }
+    }, 5000);
+  };
+
+  const connect = () => {
+    if (closed) return;
+    try {
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(
+        `${proto}//${window.location.host}/api/ns/ws?ns=${encodeURIComponent(nsToken)}`
+      );
+      ws.onopen = () => {
+        if (closed) return;
+        everOpened = true;
+        stopPolling();
+      };
+      ws.onmessage = ev => {
+        if (closed) return;
+        try {
+          const msg = JSON.parse(String(ev.data)) as {
+            type?: string;
+            workspaces?: WorkspaceListItem[];
+          };
+          if (msg.type === "workspaces" && Array.isArray(msg.workspaces)) {
+            onWorkspaces(msg.workspaces);
+          }
+        } catch {
+          // ignore ping/pong
+        }
+      };
+      ws.onerror = () => {
+        ws?.close();
+      };
+      ws.onclose = () => {
+        ws = null;
+        if (closed) return;
+        startFallbackPolling();
+        if (everOpened && reconnectTimer === null) {
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            connect();
+          }, 5000);
+        }
+      };
+    } catch {
+      startFallbackPolling();
+    }
+  };
+
+  const onVisible = () => {
+    if (!closed && document.visibilityState === "visible") {
+      onNeedRefresh();
+    }
+  };
+
+  window.addEventListener("focus", onVisible);
+  document.addEventListener("visibilitychange", onVisible);
+  connect();
+
+  return () => {
+    closed = true;
+    window.removeEventListener("focus", onVisible);
+    document.removeEventListener("visibilitychange", onVisible);
+    ws?.close();
+    stopPolling();
+    if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+  };
+}

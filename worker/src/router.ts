@@ -47,6 +47,7 @@ export interface RuntimeBackend extends McpBackend {
     wsId: string,
     tag: string
   ): Promise<Response>;
+  upgradeNamespaceWebSocket?(req: Request, nsId: string): Promise<Response>;
 }
 
 function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
@@ -189,6 +190,19 @@ export async function handleApiRequest(
     const snap = await backend.getViewerSnapshot(wsId, viewSecret);
     if (!snap) return json({ error: "Invalid or revoked share link" }, 403, cors);
     return json(snap, 200, cors);
+  }
+
+  // Namespace-level WebSocket upgrade: /api/ns/ws?ns=<token>
+  if (
+    pathname === "/api/ns/ws" &&
+    req.method === "GET" &&
+    backend.upgradeNamespaceWebSocket
+  ) {
+    const nsToken = url.searchParams.get("ns");
+    if (!nsToken) return json({ error: "Missing credentials" }, 401, cors);
+    const auth = await authenticateNamespace(req, backend, nsToken);
+    if (!auth) return json({ error: "Unauthorized" }, 401, cors);
+    return backend.upgradeNamespaceWebSocket(req, auth.nsId);
   }
 
   // WebSocket upgrade: /api/ws/:wsId?token=... or ?view=...
