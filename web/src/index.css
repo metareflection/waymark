@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.topo-bg {
+  background-color: #faf9f6;
+  background-image: radial-gradient(#d6d3cd 1px, transparent 1px);
+  background-size: 22px 22px;
+}
