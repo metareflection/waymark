@@ -25,16 +25,16 @@ A single `wrangler deploy` uploads **both** the Worker (`NamespaceDO` + `Workspa
 npm run install:all
 
 # 2. Authenticate Wrangler with your Cloudflare account (once)
-cd worker && npx wrangler login && cd ..
+npm --prefix worker exec wrangler login
 
 # 3. Build web/dist and deploy Worker + Durable Objects + Static Assets
 npm run deploy
 ```
 
-**Optional custom domain** (e.g., `waymark.lemmascript.app`): add a custom domain route in `worker/wrangler.toml`:
+**Custom domain** (`waymark.reflective.ink`): add a custom domain route in `worker/wrangler.toml`:
 
 ```toml
-routes = [{ pattern = "waymark.lemmascript.app", custom_domain = true }]
+routes = [{ pattern = "waymark.reflective.ink", custom_domain = true }]
 ```
 
 *(SQLite-backed Durable Objects via `new_sqlite_classes` work on both Cloudflare Free and Paid Workers plans.)*
