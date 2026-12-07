@@ -75,15 +75,31 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
     assert.equal(nsB.status, 201);
     const tokenB: string = nsB.json.token;
 
-    // 3. MCP initialize & tools/list
+    // 3. MCP initialize (negotiating 2025-06-18), notifications/initialized (202 empty), & tools/list
     const initRes = await reqJson(
       backend,
       "POST",
       "/mcp",
-      { jsonrpc: "2.0", id: 1, method: "initialize", params: {} },
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18" },
+      },
       tokenA
     );
     assert.equal(initRes.json.result.serverInfo.name, "waymark");
+    assert.equal(initRes.json.result.protocolVersion, "2025-06-18");
+
+    const notifRes = await reqJson(
+      backend,
+      "POST",
+      "/mcp",
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      tokenA
+    );
+    assert.equal(notifRes.status, 202);
+    assert.equal(notifRes.json, null);
 
     const listToolsRes = await reqJson(
       backend,

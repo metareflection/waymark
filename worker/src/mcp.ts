@@ -323,6 +323,12 @@ function toolJsonResult(payload: unknown, isError = false) {
   };
 }
 
+const SUPPORTED_PROTOCOL_VERSIONS = new Set([
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+]);
+
 export async function handleMcpPost(
   req: Request,
   nsId: string,
@@ -337,20 +343,42 @@ export async function handleMcpPost(
 
   const { id, method, params } = body;
 
+  // Per MCP Streamable HTTP spec, JSON-RPC notifications (no `id`) MUST
+  // receive 202 Accepted with an empty body (required by strict clients like Codex/rmcp).
+  if (
+    id === undefined ||
+    (typeof method === "string" && method.startsWith("notifications/"))
+  ) {
+    return new Response(null, { status: 202 });
+  }
+
   if (method === "initialize") {
+    const requestedVersion =
+      typeof params?.protocolVersion === "string" ? params.protocolVersion : "";
+    const negotiated = SUPPORTED_PROTOCOL_VERSIONS.has(requestedVersion)
+      ? requestedVersion
+      : "2025-03-26";
     return rpcOk(id, {
-      protocolVersion: "2025-03-26",
+      protocolVersion: negotiated,
       capabilities: { tools: {} },
       serverInfo: { name: "waymark", version: "0.1.0" },
     });
   }
 
-  if (method === "notifications/initialized" || method === "ping") {
+  if (method === "ping") {
     return rpcOk(id, {});
   }
 
   if (method === "tools/list") {
     return rpcOk(id, { tools: TOOL_DEFINITIONS });
+  }
+
+  if (method === "resources/list") {
+    return rpcOk(id, { resources: [] });
+  }
+
+  if (method === "prompts/list") {
+    return rpcOk(id, { prompts: [] });
   }
 
   if (method === "tools/call") {

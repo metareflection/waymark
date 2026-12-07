@@ -101,10 +101,18 @@ export async function handleApiRequest(
   // Stateless Streamable HTTP MCP endpoint (/mcp or /mcp/<nsId>.<nsSecret>)
   if (pathname === "/mcp" || pathname.startsWith("/mcp/")) {
     if (req.method !== "POST") {
-      return new Response("Method Not Allowed", {
-        status: 405,
-        headers: { ...cors, allow: "POST" },
-      });
+      return json(
+        {
+          jsonrpc: "2.0",
+          id: null,
+          error: {
+            code: -32000,
+            message: "Method Not Allowed: stateless /mcp endpoint accepts POST only",
+          },
+        },
+        405,
+        { ...cors, allow: "POST" }
+      );
     }
     const pathToken =
       pathname.length > 5 ? decodeURIComponent(pathname.slice(5)) : undefined;
