@@ -16,11 +16,13 @@
     "typecheck:core": "tsc --noEmit",
     "typecheck:worker": "cd worker && npm run typecheck",
     "typecheck:web": "cd web && npm run typecheck",
+    "check:worker": "cd worker && npm run check:bundle",
     "verify:dafny": "lsc check --backend=dafny",
     "verify:quint:emit": "lemmascript-quint check core/src/landscape.ts --out=specs/landscape.contracts.qnt --manifest=specs/contracts.manifest.json",
+    "verify:quint:sim": "quint run specs/landscape.qnt --main=landscape_sim --backend=typescript --invariant=Safety --max-samples=500 --max-steps=30 --seed=0x7a1a0 --verbosity=1",
     "verify:quint:tlc": "lemmascript-quint verify specs/landscape_exhaustive.qnt --main=landscape_exhaustive --invariant=Safety --verifier=tlc",
-    "verify:quint:mutate": "lemmascript-quint mutate core/src/landscape.ts --spec=specs/landscape.qnt --contracts=specs/landscape.contracts.qnt --invariant=Safety --fn=canChooseOption,canBacktrack,canConclude,canReopenOption,canOpenSubDecision --max-samples=200 --seed=0x7a1a0",
-    "verify:all": "npm run verify:dafny && npm run verify:quint:emit && npm run verify:quint:tlc && npm run test:core && npm run test:mbt && npm run typecheck:core && npm run typecheck:worker && npm run test:worker && npm run typecheck:web && npm run build:web"
+    "verify:quint:mutate": "lemmascript-quint mutate core/src/landscape.ts --spec=specs/landscape.qnt --main=landscape_sim --contracts=specs/landscape.contracts.qnt --invariant=Safety --fn=canChooseOption,canBacktrack,canConclude,canReopenOption,canOpenSubDecision --max-samples=200 --seed=0x7a1a0",
+    "verify:all": "npm run verify:dafny && npm run verify:quint:emit && npm run verify:quint:sim && npm run verify:quint:tlc && npm run test:core && npm run test:mbt && npm run typecheck:core && npm run typecheck:worker && npm run test:worker && npm run typecheck:web && npm run build:web && npm run check:worker"
   },
   "devDependencies": {
     "lemmascript": "^0.6.18",

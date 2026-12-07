@@ -10,25 +10,9 @@ module landscape_protocol {
   const MAX_OPTIONS: int
   const MAX_DECISIONS: int
   const MAX_STEERS: int
-
-  type LastEvent =
-    | EvInit
-    | EvAddAssumption({ role: ActorRole, expectedRev: int })
-    | EvSetAssumption({ role: ActorRole, expectedRev: int, assumptionId: int, status: AssumptionStatus })
-    | EvAddOption({ role: ActorRole, expectedRev: int, decisionId: int, assumptionIds: List[int] })
-    | EvChooseOption({ role: ActorRole, expectedRev: int, optionId: int })
-    | EvOpenSubDecision({ role: ActorRole, expectedRev: int })
-    | EvBacktrack({ role: ActorRole, expectedRev: int, targetDepth: int, disposition: BacktrackDisposition, hasReason: bool })
-    | EvReopenOption({ role: ActorRole, expectedRev: int, optionId: int, hasNewEvidence: bool })
-    | EvConclude({ role: ActorRole, expectedRev: int })
-    | EvSetPin({ role: ActorRole, expectedRev: int, optionId: int, pinned: bool })
-    | EvSetVeto({ role: ActorRole, expectedRev: int, optionId: int, vetoed: bool })
-    | EvAddSteer({ role: ActorRole, expectedRev: int, kind: SteerKind, targetId: int })
-    | EvResolveSteer({ role: ActorRole, expectedRev: int, steerId: int })
+  const MAX_REV: int
 
   var state: Landscape
-  var lastEvent: LastEvent
-  var lastApplied: bool
   var roleBoundaryIntact: bool
   var pinRespectIntact: bool
   var staleFenceIntact: bool
@@ -71,8 +55,6 @@ module landscape_protocol {
       rev: 0,
       concludedOptionId: Absent,
     },
-    lastEvent' = EvInit,
-    lastApplied' = false,
     roleBoundaryIntact' = true,
     pinRespectIntact' = true,
     staleFenceIntact' = true,
@@ -95,16 +77,13 @@ module landscape_protocol {
           assumptions: state.assumptions.append({ id: state.assumptions.length(), status: "tentative" }),
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role != "viewer"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvAddAssumption({ role: role, expectedRev: expectedRev }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -132,16 +111,13 @@ module landscape_protocol {
           concludedOptionId: nextConcluded,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role != "viewer"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvSetAssumption({ role: role, expectedRev: expectedRev, assumptionId: aId, status: st }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -177,16 +153,13 @@ module landscape_protocol {
           nextSeq: state.nextSeq + 1,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role != "viewer"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvAddOption({ role: role, expectedRev: expectedRev, decisionId: dId, assumptionIds: deps }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -209,7 +182,6 @@ module landscape_protocol {
           concludedOptionId: Absent,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role == "agent") and not(preOpt.vetoed),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
         antiThrashingIntact' = antiThrashingIntact
@@ -218,12 +190,10 @@ module landscape_protocol {
           and activePathHealthy(state.options, state.assumptions, state.activePath),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
         antiThrashingIntact' = antiThrashingIntact,
       },
-      lastEvent' = EvChooseOption({ role: role, expectedRev: expectedRev, optionId: oId }),
       pinRespectIntact' = pinRespectIntact,
     }
   }
@@ -251,16 +221,13 @@ module landscape_protocol {
           concludedOptionId: Absent,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role == "agent") and activePathHealthy(state.options, state.assumptions, state.activePath),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvOpenSubDecision({ role: role, expectedRev: expectedRev }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -289,24 +256,15 @@ module landscape_protocol {
           concludedOptionId: Absent,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role != "viewer"),
         pinRespectIntact' = pinRespectIntact and noPinnedFrom(state.options, state.activePath, targetDepth),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         pinRespectIntact' = pinRespectIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvBacktrack({
-        role: role,
-        expectedRev: expectedRev,
-        targetDepth: targetDepth,
-        disposition: disposition,
-        hasReason: hasReason,
-      }),
       antiThrashingIntact' = antiThrashingIntact,
     }
   }
@@ -326,7 +284,6 @@ module landscape_protocol {
           options: setOptionStatusAt(state.options, oId, "open"),
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role != "viewer") and not(preOpt.vetoed),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
         antiThrashingIntact' = antiThrashingIntact
@@ -335,12 +292,10 @@ module landscape_protocol {
           and optionIntact(state.assumptions, preOpt),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
         antiThrashingIntact' = antiThrashingIntact,
       },
-      lastEvent' = EvReopenOption({ role: role, expectedRev: expectedRev, optionId: oId, hasNewEvidence: hasNewEvidence }),
       pinRespectIntact' = pinRespectIntact,
     }
   }
@@ -358,16 +313,13 @@ module landscape_protocol {
           concludedOptionId: Present({ id: tip }),
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role == "agent"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvConclude({ role: role, expectedRev: expectedRev }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -387,16 +339,13 @@ module landscape_protocol {
           options: setOptionPinnedAt(state.options, oId, pinned),
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role == "human"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvSetPin({ role: role, expectedRev: expectedRev, optionId: oId, pinned: pinned }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -422,16 +371,13 @@ module landscape_protocol {
           concludedOptionId: nextConcluded,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role == "human"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvSetVeto({ role: role, expectedRev: expectedRev, optionId: oId, vetoed: vetoed }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -461,16 +407,13 @@ module landscape_protocol {
           concludedOptionId: nextConcluded,
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role == "human"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvAddSteer({ role: role, expectedRev: expectedRev, kind: kind, targetId: targetId }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
@@ -489,34 +432,34 @@ module landscape_protocol {
           steers: resolveSteerAt(state.steers, sId),
           rev: state.rev + 1,
         },
-        lastApplied' = true,
         roleBoundaryIntact' = roleBoundaryIntact and (role != "viewer"),
         staleFenceIntact' = staleFenceIntact and (expectedRev == state.rev),
       } else all {
         state' = state,
-        lastApplied' = false,
         roleBoundaryIntact' = roleBoundaryIntact,
         staleFenceIntact' = staleFenceIntact,
       },
-      lastEvent' = EvResolveSteer({ role: role, expectedRev: expectedRev, steerId: sId }),
       pinRespectIntact' = pinRespectIntact,
       antiThrashingIntact' = antiThrashingIntact,
     }
   }
 
-  action step = any {
-    addAssumptionAction,
-    setAssumptionStatusAction,
-    addOptionAction,
-    chooseOptionAction,
-    openSubDecisionAction,
-    backtrackAction,
-    reopenOptionAction,
-    concludeAction,
-    setPinAction,
-    setVetoAction,
-    addSteerAction,
-    resolveSteerAction,
+  action step = all {
+    state.rev < MAX_REV,
+    any {
+      addAssumptionAction,
+      setAssumptionStatusAction,
+      addOptionAction,
+      chooseOptionAction,
+      openSubDecisionAction,
+      backtrackAction,
+      reopenOptionAction,
+      concludeAction,
+      setPinAction,
+      setVetoAction,
+      addSteerAction,
+      resolveSteerAction,
+    },
   }
 
   // System Safety Invariant
@@ -535,6 +478,7 @@ module landscape_sim {
     MAX_ASSUMPTIONS = 2,
     MAX_OPTIONS = 4,
     MAX_DECISIONS = 3,
-    MAX_STEERS = 2
+    MAX_STEERS = 2,
+    MAX_REV = 100
   ).*
 }

@@ -82,26 +82,21 @@ cd web && npm run dev          # http://127.0.0.1:5175
 ## 4. Verification & Test Suite
 
 ```sh
-# LemmaScript / Dafny proof verification (132 VCs, 0 errors)
-dafny verify --unicode-char:true core/src/landscape.dfy
+# Run the full verification & test suite (same as GitHub Actions CI)
+npm run verify:all
 
-# Emit & typecheck Quint contracts from core/src/landscape.ts
-npm run verify:quint:emit
-
-# Quint clause-level mutation checking against Safety
-npm run verify:quint:mutate
-
-# Exhaustive TLC verification on finite instance (specs/landscape_exhaustive.qnt)
-npm run verify:quint:tlc
-
-# Unit tests, 1,860-step quint-connect MBT, and Worker/MCP integration tests
+# Or run individual stages:
+npm run verify:dafny         # LemmaScript / Dafny proof verification (132 VCs, 0 errors)
+npm run verify:quint:emit    # Emit & typecheck Quint contracts from core/src/landscape.ts
+npm run verify:quint:sim     # 500-trace Quint simulation against Safety
+npm run verify:quint:tlc     # Exhaustive TLC verification on finite instance (specs/landscape_exhaustive.qnt)
+npm run verify:quint:mutate  # Quint clause-level mutation checking against Safety
 npm run test:core
 npm run test:mbt
-npm run test:worker
-
-# Typecheck all packages & build web UI
 npm run typecheck:core
 npm run typecheck:worker
+npm run test:worker
 npm run typecheck:web
 npm run build:web
+npm run check:worker         # Wrangler Worker + Durable Objects + static assets dry-run bundle check
 ```
