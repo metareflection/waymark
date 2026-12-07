@@ -1,24 +1,45 @@
 # Waymark
 
-**Explicit Decision Landscapes for Reflective AI Agents** — an MCP-connected workbench backed by a [LemmaScript](https://github.com/midspiral/LemmaScript)-checked TypeScript state machine (132 Dafny VCs), a [Quint](https://quint-lang.org/) multi-actor human ↔ agent protocol (`lemmascript-quint` contract emission, mutation testing, and 1,860-step MBT), and **Cloudflare Workers + SQLite Durable Objects** with zero-login capability-based privacy. *(Formal checks cover the structural state-machine and steering-protocol invariants, not the semantic truth of an agent's prose.)*
+**Explicit decision landscapes via MCP.** Watch an AI agent map its forks, options, assumptions, and backtracks in real time — and steer the exploration directly from your browser at **[waymark.reflective.ink](https://waymark.reflective.ink)**.
 
-See [design.md](./design.md) for the complete formal data model, invariants **I1–I8**, transition laws **M1–M5**, and privacy architecture.
+See [design.md](./design.md) for the data model, invariants, and privacy design.
 
 Built with Gemini 4 Neon (High) in Antigravity.
 
 ---
 
-## Highlights
+## What It Does
 
-- **Reflective MCP Server (`POST /mcp`):** Stateless Streamable HTTP JSON-RPC (`405` on `GET`/`DELETE`) exposing `list_workspaces`, `create_workspace`, `orient`, `fork`, `choose`, `observe`, `backtrack`, `reopen`, `conclude`, and `resolve_steer`.
-- **LemmaScript-Verified Core (`core/src/landscape.ts`):** Proves strict alternating tree acyclicity (non-recursive creation-sequence ordering), append-only exploration (no silent erasure on backtrack), human `Pin`/`Veto` authority, automatic nogood cascades when an `Assumption` is falsified, role attenuation (`human` / `agent` / `viewer`), and conclusion soundness.
-- **Zero-Login Private Spaces (`worker/`):** One SQLite-backed `NamespaceDO` per user space and one SQLite-backed `WorkspaceDO` per exploration, authenticated by split 256-bit capability tokens (`<nsId>.<nsSecret>`). No global workspace table.
-- **Revocable Read-Only Share Links & Redaction:** Share any exploration via `/v/<wsId>#k=<viewSecret>` in `structural_only` (strips `private` observations & raw payloads for grant/paper sharing) or `full` mode.
-- **Live Browser Workbench (`web/`):** Real-time WebSocket/SSE landscape tree, one-click human steering (`Pin`, `Veto`, `Explore Next`, `Inject Option`, `Backtrack`), client-side **Time-Travel Replay** (`replayEvents`), and non-destructive **What-If Falsify Assumption** simulation (`previewFalsifyAssumption`).
+- **Explicit Search & Backtracking:** Connected agents externalize their search over MCP (`list_workspaces`, `create_workspace`, `orient`, `fork`, `choose`, `observe`, `backtrack`, `reopen`, `conclude`, `resolve_steer`). Abandoned branches stay visible as `pruned` (with an explicit reason) or `deferred` rather than silently disappearing.
+- **Assumptions & Nogood Cascades:** Options can declare the assumptions they depend on. Falsifying an assumption automatically invalidates every dependent option across the tree, and **What-If Falsify** lets you preview that cascade in the browser before committing.
+- **Live Human Steering:** Click any node to **Pin** a branch (preventing the agent from backtracking past it), **Veto** an option, **Direct** the agent toward an unexplored frontier option, or **Inject** an option the agent didn't consider.
+- **Time-Travel Replay:** Scrub through the exploration history step by step to see how the landscape evolved.
+- **Zero-Login Private Spaces & Redacted Sharing:** Create an isolated private space with a single click (`#ns=...` capability bookmark, no accounts). Share individual explorations via revocable read-only links (`/v/<wsId>#k=...`) in **structural-only** mode (stripping `private` observations and raw payloads) or **full** mode, or export traces as JSON.
 
 ---
 
-## 1. Deploy to Cloudflare Workers (UI + API + MCP in One Deploy)
+## Connect Your AI Agent
+
+1. **Create a Private Space:** Open [waymark.reflective.ink](https://waymark.reflective.ink) (or your own deployment) and click **Create Private Space (Zero Login)**. Save your `#ns=...` bookmark URL — the secret stays in the URL hash fragment and is never sent in server logs.
+2. **Add the MCP Server:** Click **Connect Agent (MCP)** in the top bar and copy the snippet for your client:
+   - **Antigravity / Cursor / Windsurf:** paste the JSON block into `mcp_config.json`.
+   - **Claude Code:** run the `claude mcp add --transport http waymark ...` command.
+   - **Codex CLI:** add `[mcp_servers.waymark]` to `~/.codex/config.toml` (or run `export WAYMARK_TOKEN="<token>" && codex mcp add waymark --url https://waymark.reflective.ink/mcp --bearer-token-env-var WAYMARK_TOKEN`).
+3. **Optional Reflective Skill:** Copy [skill/SKILL.md](./skill/SKILL.md) into your skills folder (e.g., `.agents/skills/waymark/SKILL.md`) for stronger habits around framing forks, marking sensitive observations `private`, and checking `orient()`. *(Most MCP-capable agents can also use the tools directly without installing a skill.)*
+
+Then give your agent a task (or paste the starter prompt from the **Connect Agent** modal) and watch the decision landscape populate in real time.
+
+---
+
+## Architecture & Stack
+
+- **State Machine & Protocol Checks (`core/`, `specs/`):** Pure TypeScript core (`core/src/landscape.ts`) checked with [LemmaScript](https://github.com/midspiral/LemmaScript) (Dafny backend, 132 VCs), paired with a [Quint](https://quint-lang.org/) multi-actor human ↔ agent protocol (`lemmascript-quint` contract emission, mutation testing, TLC exhaustive verification, and 1,860-step MBT) covering structural invariants: tree acyclicity, append-only history, human pin/veto authority, nogood cascades, and revision fencing.
+- **Backend & Hosting (`worker/`):** Cloudflare Workers with SQLite-backed Durable Objects (`NamespaceDO` per user space, `WorkspaceDO` per exploration — no global workspace table), stateless Streamable HTTP `POST /mcp` (`405` on `GET`/`DELETE`), Hibernatable WebSockets, and split 256-bit SHA-256 capability tokens.
+- **Frontend (`web/`):** React + Vite + Tailwind SPA served via Workers Static Assets, importing `core/src/ops.ts` directly for client-side time-travel replay and what-if simulation.
+
+---
+
+## Self-Hosting (Cloudflare Workers)
 
 A single `wrangler deploy` uploads **both** the Worker (`NamespaceDO` + `WorkspaceDO` + `/mcp`) and the built React UI (`web/dist`) on the same origin.
 
@@ -33,7 +54,7 @@ npm --prefix worker exec wrangler login
 npm run deploy
 ```
 
-**Custom domain** (`waymark.reflective.ink`): add a custom domain route in `worker/wrangler.toml`:
+**Custom domain** (`waymark.reflective.ink`): attach a Custom Domain in the Cloudflare Dashboard, or add a route in `worker/wrangler.toml`:
 
 ```toml
 routes = [{ pattern = "waymark.reflective.ink", custom_domain = true }]
@@ -43,30 +64,17 @@ routes = [{ pattern = "waymark.reflective.ink", custom_domain = true }]
 
 ---
 
-## 2. Connect Your AI Agent (3 Steps)
-
-1. **Create a Private Space:** Open your deployed Waymark URL (or local URL) and click **Create Private Space (Zero Login)**. Save your `#ns=...` bookmark URL — the secret lives in the hash fragment and is never sent in server logs.
-2. **Add the MCP Server:** Click **Connect Agent (MCP)** in the top bar and copy the snippet for your client:
-   - **Antigravity / Cursor / Windsurf:** paste the JSON block into `mcp_config.json`.
-   - **Claude Code:** run the `claude mcp add --transport http waymark ...` command.
-   - **Codex CLI:** add `[mcp_servers.waymark]` to `~/.codex/config.toml` (or run `export WAYMARK_TOKEN="<token>" && codex mcp add waymark --url https://waymark.reflective.ink/mcp --bearer-token-env-var WAYMARK_TOKEN`).
-3. **Install the Reflective Skill *(Recommended)*:** Copy [skill/SKILL.md](./skill/SKILL.md) into your workspace or global skills folder (e.g., `.agents/skills/waymark/SKILL.md`) so the agent automatically frames forks before committing, records assumptions, backtracks explicitly with reasons, and checks `orient()` for your live pins, vetoes, and steers.
-
-Then give your agent a task (or paste the starter prompt from the **Connect Agent** modal) and watch the decision landscape populate in real time.
-
----
-
-## 3. Local Development
+## Local Development
 
 ### Option A — Full Cloudflare Stack Locally (`:8787`)
-Runs the real Worker, Durable Objects, Hibernatable WebSockets, `/mcp`, and built UI (`web/dist`) together on one port:
+Runs the Worker, Durable Objects, Hibernatable WebSockets, `/mcp`, and built UI (`web/dist`) together on one port:
 
 ```sh
 npm run build:web
 cd worker && npm run dev   # http://127.0.0.1:8787 (UI + /api/* + /mcp)
 ```
 
-### Option B — Fast Node + SQLite + Vite Hot Reload (`:3004` + `:5175`)
+### Option B — Node + SQLite + Vite Hot Reload (`:3004` + `:5175`)
 Best when iterating on the React UI (`web/vite.config.ts` proxies `/api` and `/mcp` to `127.0.0.1:3004`):
 
 ```sh
@@ -79,7 +87,7 @@ cd web && npm run dev          # http://127.0.0.1:5175
 
 ---
 
-## 4. Verification & Test Suite
+## Verification & Test Suite
 
 ```sh
 # Run the full verification & test suite (same as GitHub Actions CI)
