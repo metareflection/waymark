@@ -1,6 +1,7 @@
 node_modules/
 dist/
 web/dist/
+data/
 .wrangler/
 .lemmascript/
 _apalache-out/
