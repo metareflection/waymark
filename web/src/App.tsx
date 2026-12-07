@@ -243,8 +243,7 @@ export function App() {
 
           <p className="text-sm text-stone-600 leading-relaxed">
             Let your AI agent reflectively map its forks, options, assumptions, and
-            backtracks over MCP — backed by a LemmaScript-verified state machine and
-            isolated per-user Cloudflare Durable Objects.
+            backtracks over MCP.
           </p>
 
           <button

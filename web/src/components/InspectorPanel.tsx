@@ -535,8 +535,8 @@ export const InspectorPanel: React.FC<Props> = ({
               <div>
                 <div className="font-semibold">What-If Falsify</div>
                 <p className="text-[11px] text-amber-800 mt-0.5">
-                  Toggle any assumption below to simulate its nogood cascade using the
-                  LemmaScript-verified core directly in your browser.
+                  Toggle any assumption below to simulate its nogood cascade directly
+                  in your browser.
                 </p>
               </div>
             </div>

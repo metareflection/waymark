@@ -58,7 +58,7 @@ export const ConnectMcpModal: React.FC<{
 
         <p className="text-xs text-stone-600 leading-relaxed">
           Configure Waymark once using your private namespace token. Every exploration
-          stays isolated in your own Durable Object namespace — no login required.
+          stays isolated in your own private space — no login required.
         </p>
 
         <div className="space-y-1.5">
