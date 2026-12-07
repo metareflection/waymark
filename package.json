@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Verified explicit decision landscapes for reflective AI agents, backed by LemmaScript, Quint, and Cloudflare Durable Objects",
+  "description": "Explicit decision landscapes for reflective AI agents via MCP",
   "scripts": {
     "install:all": "npm install && cd worker && npm install && cd ../web && npm install",
     "dev:worker": "cd worker && npm run dev",

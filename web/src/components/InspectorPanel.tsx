@@ -533,7 +533,7 @@ export const InspectorPanel: React.FC<Props> = ({
             <div className="rounded-lg bg-amber-50/80 border border-amber-200 p-2.5 text-xs text-amber-900 flex gap-2">
               <FlaskConical className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
               <div>
-                <div className="font-semibold">Verified What-If Falsify</div>
+                <div className="font-semibold">What-If Falsify</div>
                 <p className="text-[11px] text-amber-800 mt-0.5">
                   Toggle any assumption below to simulate its nogood cascade using the
                   LemmaScript-verified core directly in your browser.

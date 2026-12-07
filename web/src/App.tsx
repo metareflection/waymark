@@ -236,7 +236,7 @@ export function App() {
                 </a>
               </h1>
               <p className="text-xs text-stone-500">
-                Verified Explicit Decision Landscapes
+                Explicit Decision Landscapes
               </p>
             </div>
           </div>
@@ -536,7 +536,7 @@ export function App() {
                 />
               </div>
 
-              {/* Bottom Verified Time-Travel Scrubber */}
+              {/* Bottom Time-Travel Scrubber */}
               <div className="h-11 border-t border-stone-200 bg-white px-4 flex items-center gap-3 text-xs shrink-0">
                 <span className="inline-flex items-center gap-1.5 font-medium text-stone-600 shrink-0">
                   <History className="w-3.5 h-3.5 text-amber-600" />

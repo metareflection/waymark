@@ -1,8 +1,8 @@
-# Waymark — Verified Explicit Decision Landscapes (v1 Design)
+# Waymark — Explicit Decision Landscapes (v1 Design)
 
 Waymark is an MCP-connected web workbench where an AI agent reflectively externalizes its search and decision process (forks, options, assumptions, dead ends, backtracks) while a human visually monitors and steers the landscape in real time.
 
-Its state machine is verified in **LemmaScript** (Dafny backend), its multi-actor human ↔ agent protocol is checked in **Quint** via `lemmascript-quint`, and it deploys to **Cloudflare Workers + SQLite Durable Objects** with zero-login capability-based privacy.
+Its structural state machine is checked in **LemmaScript** (Dafny backend), its multi-actor human ↔ agent protocol is checked in **Quint** via `lemmascript-quint` (these checks cover tree/history/authority invariants, not the semantic truth of an agent's prose), and it deploys to **Cloudflare Workers + SQLite Durable Objects** with zero-login capability-based privacy.
 
 ---
 
