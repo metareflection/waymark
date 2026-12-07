@@ -44,9 +44,10 @@ routes = [{ pattern = "waymark.reflective.ink", custom_domain = true }]
 ## 2. Connect Your AI Agent (3 Steps)
 
 1. **Create a Private Space:** Open your deployed Waymark URL (or local URL) and click **Create Private Space (Zero Login)**. Save your `#ns=...` bookmark URL — the secret lives in the hash fragment and is never sent in server logs.
-2. **Add the MCP Server:** Click **Connect Agent (MCP)** in the top bar and copy either:
-   - The JSON block into your Antigravity / Cursor / Windsurf MCP config (`mcp_config.json`), or
-   - The `claude mcp add --transport http waymark ...` command for Claude Code.
+2. **Add the MCP Server:** Click **Connect Agent (MCP)** in the top bar and copy the snippet for your client:
+   - **Antigravity / Cursor / Windsurf:** paste the JSON block into `mcp_config.json`.
+   - **Claude Code:** run the `claude mcp add --transport http waymark ...` command.
+   - **Codex CLI:** add `[mcp_servers.waymark]` to `~/.codex/config.toml` (or run `export WAYMARK_TOKEN="<token>" && codex mcp add waymark --url https://waymark.reflective.ink/mcp --bearer-token-env-var WAYMARK_TOKEN`).
 3. **Install the Reflective Skill *(Recommended)*:** Copy [skill/SKILL.md](./skill/SKILL.md) into your workspace or global skills folder (e.g., `.agents/skills/waymark/SKILL.md`) so the agent automatically frames forks before committing, records assumptions, backtracks explicitly with reasons, and checks `orient()` for your live pins, vetoes, and steers.
 
 Then give your agent a task (or paste the starter prompt from the **Connect Agent** modal) and watch the decision landscape populate in real time.

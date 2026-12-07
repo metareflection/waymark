@@ -25,6 +25,8 @@ export const ConnectMcpModal: React.FC<{
   );
 
   const claudeCmd = `claude mcp add --transport http waymark ${mcpUrl} --header "Authorization: Bearer ${token}"`;
+  const codexToml = `[mcp_servers.waymark]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${token}" }`;
+  const codexCmd = `export WAYMARK_TOKEN="${token}" && codex mcp add waymark --url ${mcpUrl} --bearer-token-env-var WAYMARK_TOKEN`;
   const bookmarkUrl = `${window.location.origin}/#ns=${token}`;
   const starterPrompt =
     "Create a Waymark exploration for this task. Frame your first decision with 2-3 options, record key assumptions, choose one to investigate, backtrack explicitly with reasons if an approach fails, and check orient() for any human pins, vetoes, or steers.";
@@ -37,7 +39,7 @@ export const ConnectMcpModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl border border-stone-200 max-w-xl w-full p-6 space-y-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-stone-200 max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Terminal className="w-5 h-5 text-amber-600" />
@@ -90,6 +92,33 @@ export const ConnectMcpModal: React.FC<{
           </div>
           <pre className="p-2.5 rounded-xl bg-stone-100 text-stone-800 text-[11px] font-mono overflow-x-auto">
             {claudeCmd}
+          </pre>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-stone-700">
+            <span>Codex CLI (`~/.codex/config.toml` or `codex mcp add`)</span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => copy("codex-toml", codexToml)}
+                className="inline-flex items-center gap-1 text-amber-700 hover:underline"
+              >
+                {copied === "codex-toml" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied === "codex-toml" ? "Copied" : "Copy TOML"}
+              </button>
+              <button
+                type="button"
+                onClick={() => copy("codex-cli", codexCmd)}
+                className="inline-flex items-center gap-1 text-amber-700 hover:underline"
+              >
+                {copied === "codex-cli" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied === "codex-cli" ? "Copied" : "Copy CLI"}
+              </button>
+            </div>
+          </div>
+          <pre className="p-2.5 rounded-xl bg-stone-100 text-stone-800 text-[11px] font-mono overflow-x-auto">
+            {codexToml}
           </pre>
         </div>
 
