@@ -103,3 +103,7 @@ npm run typecheck:worker
 npm run typecheck:web
 npm run build:web
 ```
+
+---
+
+Built with Gemini 4 Neon (High) in Antigravity.
