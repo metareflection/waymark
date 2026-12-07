@@ -27,6 +27,10 @@ export interface TransitionResponse {
   ok: boolean;
   error?: string;
   rev: number;
+  revChanged?: boolean;
+  decisionId?: number;
+  createdOptionIds?: number[];
+  createdAssumptionIds?: number[];
   snapshot?: WorkspaceSnapshot;
 }
 
@@ -346,11 +350,21 @@ export class WorkspaceEngine {
     }
 
     const firstOptId = start.options.length;
+    const createdOptionIds: number[] = [];
     options.forEach((opt, i) => {
-      this.upsertNodeMeta("option", firstOptId + i, opt.title, opt.rationale ?? "", {}, now);
+      const id = firstOptId + i;
+      createdOptionIds.push(id);
+      this.upsertNodeMeta("option", id, opt.title, opt.rationale ?? "", {}, now);
     });
 
-    return { ok: true, rev: res.state.rev, snapshot: this.getSnapshot(role, "full") };
+    return {
+      ok: true,
+      rev: res.state.rev,
+      revChanged: res.state.rev !== start.rev,
+      decisionId: targetDecisionId,
+      createdOptionIds,
+      snapshot: this.getSnapshot(role, "full"),
+    };
   }
 
   choose(
@@ -401,8 +415,11 @@ export class WorkspaceEngine {
     if (!res.ok) return { ok: false, error: res.error, rev: res.state.rev };
 
     const firstAId = start.assumptions.length;
+    const createdAssumptionIds: number[] = [];
     adds.forEach((a, i) => {
-      this.upsertNodeMeta("assumption", firstAId + i, a.title, a.rationale ?? "", {}, now);
+      const id = firstAId + i;
+      createdAssumptionIds.push(id);
+      this.upsertNodeMeta("assumption", id, a.title, a.rationale ?? "", {}, now);
     });
     for (const u of updates) {
       if (u.rationale) {
@@ -432,7 +449,13 @@ export class WorkspaceEngine {
       this.setMeta("updated_at", String(now));
     }
 
-    return { ok: true, rev: cur.rev, snapshot: this.getSnapshot(role, "full") };
+    return {
+      ok: true,
+      rev: cur.rev,
+      revChanged: cur.rev !== start.rev,
+      createdAssumptionIds,
+      snapshot: this.getSnapshot(role, "full"),
+    };
   }
 
   backtrack(

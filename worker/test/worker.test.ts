@@ -141,6 +141,8 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
       ],
     });
     assert.equal(obs1.isError, false);
+    assert.deepEqual(obs1.data.createdAssumptionIds, [0]);
+    assert.equal(obs1.data.revChanged, true);
     let rev = obs1.data.rev;
 
     const obs2 = await mcpCall(backend, tokenA, "observe", {
@@ -151,6 +153,9 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
       visibility: "structural",
     });
     assert.equal(obs2.isError, false);
+    assert.equal(obs2.data.rev, rev);
+    assert.equal(obs2.data.revChanged, false);
+    assert.deepEqual(obs2.data.createdAssumptionIds, []);
 
     // 7. Agent forks two options under D0: O0 (relies on A0) and O1 (KV store)
     const fork1 = await mcpCall(backend, tokenA, "fork", {
@@ -163,6 +168,8 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
       ],
     });
     assert.equal(fork1.isError, false);
+    assert.equal(fork1.data.decisionId, 0);
+    assert.deepEqual(fork1.data.createdOptionIds, [0, 1]);
     rev = fork1.data.rev;
 
     // 8. Agent chooses O0

@@ -63,6 +63,12 @@ export interface McpBackend {
   ): Promise<TransitionResponse>;
 }
 
+const EXPECTED_REV_SCHEMA = {
+  type: "integer",
+  description:
+    "Current workspace rev. Always pass the exact `rev` returned by the previous tool call or `orient` (multi-op calls like `fork` advance `rev` by 1 per op; note-only `observe` leaves `rev` unchanged).",
+};
+
 const TOOL_DEFINITIONS = [
   {
     name: "list_workspaces",
@@ -110,7 +116,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         question: {
           type: "string",
           description: "The decision question being framed",
@@ -148,7 +154,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         optionId: { type: "integer" },
         rationale: { type: "string" },
       },
@@ -163,7 +169,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         nodeKind: { type: "string", enum: ["decision", "option", "assumption"] },
         nodeId: { type: "integer" },
         obsType: {
@@ -211,7 +217,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         targetDepth: {
           type: "integer",
           description:
@@ -243,7 +249,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         optionId: { type: "integer" },
         newEvidence: { type: "string" },
       },
@@ -258,7 +264,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         summary: { type: "string" },
       },
       required: ["workspaceId", "expectedRev"],
@@ -272,7 +278,7 @@ const TOOL_DEFINITIONS = [
       type: "object",
       properties: {
         workspaceId: { type: "string" },
-        expectedRev: { type: "integer" },
+        expectedRev: EXPECTED_REV_SCHEMA,
         steerId: { type: "integer" },
         explanation: { type: "string" },
       },
@@ -415,7 +421,13 @@ export async function handleMcpPost(
             id,
             toolJsonResult(
               res.ok
-                ? { ok: true, rev: res.rev, cursor: res.snapshot?.state.cursor }
+                ? {
+                    ok: true,
+                    rev: res.rev,
+                    decisionId: res.decisionId,
+                    createdOptionIds: res.createdOptionIds,
+                    cursor: res.snapshot?.state.cursor,
+                  }
                 : { ok: false, error: res.error, rev: res.rev },
               !res.ok
             )
@@ -433,7 +445,13 @@ export async function handleMcpPost(
             id,
             toolJsonResult(
               res.ok
-                ? { ok: true, rev: res.rev, cursor: res.snapshot?.state.cursor }
+                ? {
+                    ok: true,
+                    rev: res.rev,
+                    decisionId: res.decisionId,
+                    createdOptionIds: res.createdOptionIds,
+                    cursor: res.snapshot?.state.cursor,
+                  }
                 : { ok: false, error: res.error, rev: res.rev },
               !res.ok
             )
@@ -460,7 +478,13 @@ export async function handleMcpPost(
             id,
             toolJsonResult(
               res.ok
-                ? { ok: true, rev: res.rev, summary: res.snapshot?.summary }
+                ? {
+                    ok: true,
+                    rev: res.rev,
+                    revChanged: res.revChanged,
+                    createdAssumptionIds: res.createdAssumptionIds,
+                    summary: res.snapshot?.summary,
+                  }
                 : { ok: false, error: res.error, rev: res.rev },
               !res.ok
             )
