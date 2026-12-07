@@ -314,3 +314,99 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
     backend.close();
   }
 });
+
+test("atomicity: rejected fork and observe leave rootQuestion, decisions, options, and assumptions untouched", async () => {
+  const backend = new NodeSqliteBackend(":memory:");
+  try {
+    const ns = await reqJson(backend, "POST", "/api/namespaces");
+    const token: string = ns.json.token;
+
+    const origQuestion = "Original workspace root framing";
+    const created = await mcpCall(backend, token, "create_workspace", {
+      title: "Atomicity Test",
+      rootQuestion: origQuestion,
+    });
+    const wsId: string = created.data.workspaceId;
+
+    // 1. Rejected fork at D0 with invalid assumptionId must NOT overwrite rootQuestion or add partial options
+    const badFork = await mcpCall(backend, token, "fork", {
+      workspaceId: wsId,
+      expectedRev: 0,
+      question: "How to specify and prove reachable?",
+      options: [
+        { title: "Valid option first", assumptionIds: [] },
+        { title: "Invalid assumption second", assumptionIds: [99] },
+      ],
+    });
+    assert.equal(badFork.isError, true);
+    assert.match(badFork.data.error, /Invalid assumptionIds \[99\]/);
+
+    const snapAfterBadFork = (
+      await reqJson(backend, "GET", `/api/workspaces/${wsId}`, undefined, token)
+    ).json as WorkspaceSnapshot;
+    assert.equal(snapAfterBadFork.rootQuestion, origQuestion);
+    assert.equal(snapAfterBadFork.decisionsMeta[0].title, origQuestion);
+    assert.equal(snapAfterBadFork.state.rev, 0);
+    assert.equal(snapAfterBadFork.state.options.length, 0);
+
+    // 2. Successful fork at D0 preserves non-empty rootQuestion from create_workspace
+    const goodFork = await mcpCall(backend, token, "fork", {
+      workspaceId: wsId,
+      expectedRev: 0,
+      question: "Different fork question wording",
+      options: [{ title: "Approach A" }, { title: "Approach B" }],
+    });
+    assert.equal(goodFork.isError, false);
+    let rev: number = goodFork.data.rev;
+
+    const snapAfterGoodFork = (
+      await reqJson(backend, "GET", `/api/workspaces/${wsId}`, undefined, token)
+    ).json as WorkspaceSnapshot;
+    assert.equal(snapAfterGoodFork.rootQuestion, origQuestion);
+    assert.equal(snapAfterGoodFork.decisionsMeta[0].title, origQuestion);
+
+    // 3. Rejected sub-decision fork from at_option must NOT leave an orphan Decision D1 behind
+    const chosen = await mcpCall(backend, token, "choose", {
+      workspaceId: wsId,
+      expectedRev: rev,
+      optionId: 0,
+    });
+    assert.equal(chosen.isError, false);
+    rev = chosen.data.rev;
+
+    const badSubFork = await mcpCall(backend, token, "fork", {
+      workspaceId: wsId,
+      expectedRev: rev,
+      question: "Sub-decision that should roll back",
+      options: [{ title: "Bad sub-option", assumptionIds: [5] }],
+    });
+    assert.equal(badSubFork.isError, true);
+
+    const snapAfterBadSub = (
+      await reqJson(backend, "GET", `/api/workspaces/${wsId}`, undefined, token)
+    ).json as WorkspaceSnapshot;
+    assert.equal(snapAfterBadSub.state.rev, rev);
+    assert.equal(snapAfterBadSub.state.decisions.length, 1);
+    assert.deepEqual(snapAfterBadSub.state.cursor, { tag: "at_option", optionId: 0 });
+
+    // 4. Rejected observe (valid addAssumptions + bad updateAssumptions) must NOT persist partial assumption or observation
+    const badObs = await mcpCall(backend, token, "observe", {
+      workspaceId: wsId,
+      expectedRev: rev,
+      summary: "Should not be stored",
+      addAssumptions: [{ title: "Temp assumption" }],
+      updateAssumptions: [{ assumptionId: 42, status: "falsified" }],
+    });
+    assert.equal(badObs.isError, true);
+    assert.match(badObs.data.error, /Assumption A42 does not exist/);
+
+    const snapAfterBadObs = (
+      await reqJson(backend, "GET", `/api/workspaces/${wsId}`, undefined, token)
+    ).json as WorkspaceSnapshot;
+    assert.equal(snapAfterBadObs.state.rev, rev);
+    assert.equal(snapAfterBadObs.state.assumptions.length, 0);
+    assert.equal(snapAfterBadObs.observations.length, 0);
+  } finally {
+    backend.close();
+  }
+});

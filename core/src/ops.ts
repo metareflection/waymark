@@ -198,6 +198,27 @@ export function explainRejection(
     case "add_steer":
       if (role !== "human") return `Only human role may execute ${op.tag}.`;
       return `Invalid target ID for ${op.tag}.`;
+    case "add_option": {
+      if (op.decisionId < 0 || op.decisionId >= state.decisions.length) {
+        return `Decision D${op.decisionId} does not exist (valid: 0..${state.decisions.length - 1}).`;
+      }
+      const bad = op.assumptionIds.filter(
+        a => a < 0 || a >= state.assumptions.length
+      );
+      if (bad.length > 0) {
+        return state.assumptions.length === 0
+          ? `Invalid assumptionIds [${bad.join(", ")}]: no assumptions exist yet (call observe with addAssumptions first).`
+          : `Invalid assumptionIds [${bad.join(", ")}]: valid assumption IDs are 0..${state.assumptions.length - 1}.`;
+      }
+      return "Cannot add option in current state.";
+    }
+    case "set_assumption_status":
+      if (op.assumptionId < 0 || op.assumptionId >= state.assumptions.length) {
+        return state.assumptions.length === 0
+          ? `Assumption A${op.assumptionId} does not exist (no assumptions exist yet).`
+          : `Assumption A${op.assumptionId} does not exist (valid: 0..${state.assumptions.length - 1}).`;
+      }
+      return "Cannot update assumption status in current state.";
     case "choose_option":
       if (role !== "agent") return "Only agent role may choose an option.";
       if (op.optionId < 0 || op.optionId >= state.options.length) {

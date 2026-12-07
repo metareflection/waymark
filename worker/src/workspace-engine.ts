@@ -220,24 +220,72 @@ export class WorkspaceEngine {
     note = "",
     now = Date.now()
   ): { ok: boolean; error?: string; state: Landscape } {
-    const cur = this.getState();
-    const res = tryApply(cur, role, expectedRev, op);
-    if (!res.applied) {
-      return { ok: false, error: res.reason ?? "Rejected by verified core", state: cur };
+    return this.applyBatch(role, expectedRev, [{ op, note }], now);
+  }
+
+  /**
+   * Atomically validate a sequence of transitions in memory via `tryApply`
+   * before persisting any rows to SQLite.
+   */
+  private applyBatch(
+    role: ActorRole,
+    expectedRev: number,
+    steps: Array<{ op: LandscapeOp; note: string; label?: string }>,
+    now = Date.now()
+  ): { ok: boolean; error?: string; state: Landscape } {
+    const start = this.getState();
+    if (expectedRev !== start.rev) {
+      return {
+        ok: false,
+        error: `Stale revision: expected rev ${expectedRev}, current rev is ${start.rev}. Re-orient first.`,
+        state: start,
+      };
     }
-    this.sql.exec(
-      `INSERT INTO events (rev, role, expected_rev, op_json, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      res.state.rev,
-      role,
-      expectedRev,
-      JSON.stringify(op),
-      note,
-      now
-    );
-    this.setMeta("updated_at", String(now));
-    this.cachedState = res.state;
-    return { ok: true, state: res.state };
+
+    let sim = start;
+    const accepted: Array<{
+      rev: number;
+      expectedRev: number;
+      op: LandscapeOp;
+      note: string;
+    }> = [];
+
+    for (const step of steps) {
+      const res = tryApply(sim, role, sim.rev, step.op);
+      if (!res.applied) {
+        const msg = res.reason ?? "Rejected by verified core";
+        return {
+          ok: false,
+          error: step.label ? `${step.label}: ${msg}` : msg,
+          state: start,
+        };
+      }
+      accepted.push({
+        rev: res.state.rev,
+        expectedRev: sim.rev,
+        op: step.op,
+        note: step.note,
+      });
+      sim = res.state;
+    }
+
+    for (const ev of accepted) {
+      this.sql.exec(
+        `INSERT INTO events (rev, role, expected_rev, op_json, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        ev.rev,
+        role,
+        ev.expectedRev,
+        JSON.stringify(ev.op),
+        ev.note,
+        now
+      );
+    }
+    if (accepted.length > 0) {
+      this.setMeta("updated_at", String(now));
+    }
+    this.cachedState = sim;
+    return { ok: true, state: sim };
   }
 
   // -------------------------------------------------------------------------
@@ -254,68 +302,55 @@ export class WorkspaceEngine {
     if (!options || options.length < 1) {
       return { ok: false, error: "fork requires at least 1 option", rev: this.getState().rev };
     }
-    let cur = this.getState();
-    if (expectedRev !== cur.rev) {
-      return {
-        ok: false,
-        error: `Stale revision: expected ${expectedRev}, current is ${cur.rev}. Call orient first.`,
-        rev: cur.rev,
-      };
+    const start = this.getState();
+    const openSub =
+      decisionIdOverride === undefined && start.cursor.tag === "at_option";
+    const targetDecisionId =
+      decisionIdOverride !== undefined
+        ? decisionIdOverride
+        : openSub
+          ? start.decisions.length
+          : start.cursor.tag === "at_decision"
+            ? start.cursor.decisionId
+            : 0;
+
+    const steps: Array<{ op: LandscapeOp; note: string; label?: string }> = [];
+    if (openSub) {
+      steps.push({ op: { tag: "open_sub_decision" }, note: question });
     }
-
-    let targetDecisionId: number;
-    const now = Date.now();
-
-    if (decisionIdOverride !== undefined) {
-      targetDecisionId = decisionIdOverride;
-    } else if (cur.cursor.tag === "at_option") {
-      const openRes = this.applyVerified(role, cur.rev, { tag: "open_sub_decision" }, question, now);
-      if (!openRes.ok) {
-        return { ok: false, error: openRes.error, rev: cur.rev };
-      }
-      cur = openRes.state;
-      targetDecisionId = cur.decisions.length - 1;
-      this.upsertNodeMeta("decision", targetDecisionId, question, "", {}, now);
-    } else {
-      targetDecisionId = cur.cursor.decisionId;
-      if (question && targetDecisionId === 0 && cur.options.length === 0) {
-        this.upsertNodeMeta("decision", 0, question, "Root exploration framing", {}, now);
-        this.setMeta("root_question", question);
-      }
-    }
-
-    for (const opt of options) {
-      const addRes = this.applyVerified(
-        role,
-        cur.rev,
-        {
+    options.forEach((opt, i) => {
+      steps.push({
+        op: {
           tag: "add_option",
           decisionId: targetDecisionId,
           assumptionIds: opt.assumptionIds ?? [],
         },
-        opt.title,
-        now
-      );
-      if (!addRes.ok) {
-        return { ok: false, error: addRes.error, rev: cur.rev };
-      }
-      cur = addRes.state;
-      const newOptId = cur.options.length - 1;
-      this.upsertNodeMeta(
-        "option",
-        newOptId,
-        opt.title,
-        opt.rationale ?? "",
-        {},
-        now
-      );
+        note: opt.title,
+        label: `Option #${i} ("${opt.title}") rejected`,
+      });
+    });
+
+    const now = Date.now();
+    const res = this.applyBatch(role, expectedRev, steps, now);
+    if (!res.ok) return { ok: false, error: res.error, rev: res.state.rev };
+
+    if (openSub) {
+      this.upsertNodeMeta("decision", targetDecisionId, question, "", {}, now);
+    } else if (
+      question.trim().length > 0 &&
+      targetDecisionId === 0 &&
+      !(this.getMeta("root_question") ?? "").trim()
+    ) {
+      this.upsertNodeMeta("decision", 0, question.trim(), "Root exploration framing", {}, now);
+      this.setMeta("root_question", question.trim());
     }
 
-    return {
-      ok: true,
-      rev: cur.rev,
-      snapshot: this.getSnapshot(role, "full"),
-    };
+    const firstOptId = start.options.length;
+    options.forEach((opt, i) => {
+      this.upsertNodeMeta("option", firstOptId + i, opt.title, opt.rationale ?? "", {}, now);
+    });
+
+    return { ok: true, rev: res.state.rev, snapshot: this.getSnapshot(role, "full") };
   }
 
   choose(
@@ -345,40 +380,31 @@ export class WorkspaceEngine {
     if (role === "viewer") {
       return { ok: false, error: "Viewer role is read-only", rev: this.getState().rev };
     }
-    let cur = this.getState();
-    if (expectedRev !== cur.rev) {
-      return {
-        ok: false,
-        error: `Stale revision: expected ${expectedRev}, current is ${cur.rev}. Call orient first.`,
-        rev: cur.rev,
-      };
-    }
+    const start = this.getState();
+    const adds = input.addAssumptions ?? [];
+    const updates = input.updateAssumptions ?? [];
 
-    const now = Date.now();
-    const author: "human" | "agent" = role === "human" ? "human" : "agent";
-
-    for (const a of input.addAssumptions ?? []) {
-      const addRes = this.applyVerified(role, cur.rev, { tag: "add_assumption" }, a.title, now);
-      if (!addRes.ok) return { ok: false, error: addRes.error, rev: cur.rev };
-      cur = addRes.state;
-      const aId = cur.assumptions.length - 1;
-      this.upsertNodeMeta("assumption", aId, a.title, a.rationale ?? "", {}, now);
-    }
-
-    for (const u of input.updateAssumptions ?? []) {
-      const updRes = this.applyVerified(
-        role,
-        cur.rev,
-        {
+    const steps: Array<{ op: LandscapeOp; note: string }> = [
+      ...adds.map(a => ({ op: { tag: "add_assumption" } as LandscapeOp, note: a.title })),
+      ...updates.map(u => ({
+        op: {
           tag: "set_assumption_status",
           assumptionId: u.assumptionId,
           status: u.status,
-        },
-        u.rationale ?? `Set A${u.assumptionId} = ${u.status}`,
-        now
-      );
-      if (!updRes.ok) return { ok: false, error: updRes.error, rev: cur.rev };
-      cur = updRes.state;
+        } as LandscapeOp,
+        note: u.rationale ?? `Set A${u.assumptionId} = ${u.status}`,
+      })),
+    ];
+
+    const now = Date.now();
+    const res = this.applyBatch(role, expectedRev, steps, now);
+    if (!res.ok) return { ok: false, error: res.error, rev: res.state.rev };
+
+    const firstAId = start.assumptions.length;
+    adds.forEach((a, i) => {
+      this.upsertNodeMeta("assumption", firstAId + i, a.title, a.rationale ?? "", {}, now);
+    });
+    for (const u of updates) {
       if (u.rationale) {
         this.mergeNodeExtra("assumption", u.assumptionId, {
           lastUpdateRationale: u.rationale,
@@ -387,6 +413,8 @@ export class WorkspaceEngine {
       }
     }
 
+    const cur = res.state;
+    const author: "human" | "agent" = role === "human" ? "human" : "agent";
     if (input.summary && input.summary.trim().length > 0) {
       const defaultKind = cur.cursor.tag === "at_option" ? "option" : "decision";
       const defaultId =
