@@ -1,5 +1,7 @@
 # Waymark
 
+[![LemmaScript verified](https://img.shields.io/github/actions/workflow/status/metareflection/waymark/verify.yml?branch=main&label=LemmaScript%20verified)](https://github.com/metareflection/waymark/actions/workflows/verify.yml)
+
 **Explicit decision landscapes via MCP.** Watch an AI agent map its forks, options, assumptions, and backtracks in real time — and steer the exploration directly from your browser at **[waymark.reflective.ink](https://waymark.reflective.ink)**.
 
 See [design.md](./design.md) for the data model, invariants, and privacy design.
