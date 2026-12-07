@@ -224,7 +224,17 @@ export function App() {
               <Compass className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-stone-900">Waymark</h1>
+              <h1 className="text-lg font-bold text-stone-900 flex items-baseline gap-1.5">
+                <span>Waymark</span>
+                <a
+                  href="https://github.com/metareflection/waymark"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-normal text-stone-400 hover:text-stone-700 hover:underline"
+                >
+                  (source)
+                </a>
+              </h1>
               <p className="text-xs text-stone-500">
                 Verified Explicit Decision Landscapes
               </p>
@@ -299,6 +309,14 @@ export function App() {
               <Compass className="w-4 h-4" />
             </div>
             <span className="font-bold text-sm text-stone-900">Waymark</span>
+            <a
+              href="https://github.com/metareflection/waymark"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-stone-400 hover:text-stone-700 hover:underline"
+            >
+              (source)
+            </a>
           </div>
 
           {snapshot && (
