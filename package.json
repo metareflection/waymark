@@ -9,6 +9,7 @@
     "dev:worker": "cd worker && npm run dev",
     "dev:web": "cd web && npm run dev",
     "build:web": "cd web && npm run build",
+    "deploy": "cd worker && npm run deploy",
     "test:core": "tsx --test core/test/landscape.test.ts",
     "test:mbt": "tsx --test specs/mbt.test.ts",
     "test:worker": "cd worker && npm test",

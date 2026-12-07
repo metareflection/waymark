@@ -26,6 +26,8 @@ export const ConnectMcpModal: React.FC<{
 
   const claudeCmd = `claude mcp add --transport http waymark ${mcpUrl} --header "Authorization: Bearer ${token}"`;
   const bookmarkUrl = `${window.location.origin}/#ns=${token}`;
+  const starterPrompt =
+    "Create a Waymark exploration for this task. Frame your first decision with 2-3 options, record key assumptions, choose one to investigate, backtrack explicitly with reasons if an approach fails, and check orient() for any human pins, vetoes, or steers.";
 
   const copy = async (label: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -89,6 +91,23 @@ export const ConnectMcpModal: React.FC<{
           <pre className="p-2.5 rounded-xl bg-stone-100 text-stone-800 text-[11px] font-mono overflow-x-auto">
             {claudeCmd}
           </pre>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-stone-700">
+            <span>Starter Prompt (paste into your agent)</span>
+            <button
+              type="button"
+              onClick={() => copy("prompt", starterPrompt)}
+              className="inline-flex items-center gap-1 text-amber-700 hover:underline"
+            >
+              {copied === "prompt" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied === "prompt" ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-700 leading-relaxed">
+            {starterPrompt}
+          </div>
         </div>
 
         <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-1.5">

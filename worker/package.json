@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "dev:local": "tsx src/local-server.ts",
-    "deploy": "wrangler deploy",
+    "deploy": "npm --prefix ../web run build && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/worker.test.ts"
   },
