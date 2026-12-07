@@ -54,7 +54,7 @@ export interface WorkspaceSnapshot {
   steersMeta: Record<number, NodeMeta>;
   observations: ObservationEntry[];
   events: EventLogEntry[];
-  share: { enabled: boolean; mode: ShareRedactionMode };
+  share: { enabled: boolean; mode: ShareRedactionMode; viewSecret?: string };
 }
 
 export interface WorkspaceListItem {

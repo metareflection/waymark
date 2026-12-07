@@ -166,26 +166,40 @@ export const ShareModal: React.FC<{
   snapshot: WorkspaceSnapshot;
   token: string;
   onUpdateShare: (body: {
-    action: "enable" | "rotate" | "revoke";
+    action: "enable" | "revoke";
     mode?: ShareRedactionMode;
   }) => Promise<{ shareUrl?: string; enabled: boolean; mode?: ShareRedactionMode }>;
   onClose: () => void;
 }> = ({ snapshot, token, onUpdateShare, onClose }) => {
   const [mode, setMode] = useState<ShareRedactionMode>(snapshot.share.mode);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const handleEnable = async () => {
+  const shareUrl =
+    snapshot.share.enabled
+      ? snapshot.share.viewSecret
+        ? `${window.location.origin}/v/${snapshot.workspaceId}#k=${snapshot.share.viewSecret}`
+        : createdUrl
+      : null;
+
+  const handleEnable = async (nextMode: ShareRedactionMode = mode) => {
     setBusy(true);
     try {
       const res = await onUpdateShare({
-        action: snapshot.share.enabled ? "rotate" : "enable",
-        mode,
+        action: "enable",
+        mode: nextMode,
       });
-      setShareUrl(res.shareUrl ?? null);
+      setCreatedUrl(res.shareUrl ?? null);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleModeChange = async (nextMode: ShareRedactionMode) => {
+    setMode(nextMode);
+    if (snapshot.share.enabled && nextMode !== snapshot.share.mode) {
+      await handleEnable(nextMode);
     }
   };
 
@@ -193,7 +207,7 @@ export const ShareModal: React.FC<{
     setBusy(true);
     try {
       await onUpdateShare({ action: "revoke" });
-      setShareUrl(null);
+      setCreatedUrl(null);
     } finally {
       setBusy(false);
     }
@@ -239,7 +253,8 @@ export const ShareModal: React.FC<{
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setMode("structural_only")}
+              disabled={busy}
+              onClick={() => handleModeChange("structural_only")}
               className={`p-3 rounded-xl border text-left text-xs ${
                 mode === "structural_only"
                   ? "border-amber-500 bg-amber-50"
@@ -253,7 +268,8 @@ export const ShareModal: React.FC<{
             </button>
             <button
               type="button"
-              onClick={() => setMode("full")}
+              disabled={busy}
+              onClick={() => handleModeChange("full")}
               className={`p-3 rounded-xl border text-left text-xs ${
                 mode === "full"
                   ? "border-amber-500 bg-amber-50"
@@ -268,48 +284,51 @@ export const ShareModal: React.FC<{
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {!snapshot.share.enabled ? (
           <button
             type="button"
             disabled={busy}
-            onClick={handleEnable}
-            className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-40"
+            onClick={() => handleEnable(mode)}
+            className="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-40"
           >
-            {snapshot.share.enabled
-              ? "Rotate Read-Only Link"
-              : "Generate Read-Only Link"}
+            Share (Generate Read-Only Link)
           </button>
-          {snapshot.share.enabled && (
+        ) : (
+          <div className="space-y-2.5">
+            {shareUrl ? (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5">
+                <div className="flex items-center justify-between font-semibold text-emerald-900">
+                  <span>Read-Only Link</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(shareUrl);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1800);
+                    }}
+                    className="underline"
+                  >
+                    {copied ? "Copied!" : "Copy URL"}
+                  </button>
+                </div>
+                <div className="font-mono text-[11px] break-all text-emerald-800">
+                  {shareUrl}
+                </div>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                A read-only link is active, but it was created before links were
+                saved. Revoke and share again if you need to copy it.
+              </div>
+            )}
             <button
               type="button"
               disabled={busy}
               onClick={handleRevoke}
-              className="px-3 py-2 rounded-xl text-xs font-semibold border border-rose-300 text-rose-700 hover:bg-rose-50"
+              className="w-full px-3 py-2 rounded-xl text-xs font-semibold border border-rose-300 text-rose-700 hover:bg-rose-50 disabled:opacity-40"
             >
-              Revoke
+              Revoke Share Link
             </button>
-          )}
-        </div>
-
-        {shareUrl && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5">
-            <div className="flex items-center justify-between font-semibold text-emerald-900">
-              <span>New Read-Only Link (shown once)</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(shareUrl);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1800);
-                }}
-                className="underline"
-              >
-                {copied ? "Copied!" : "Copy URL"}
-              </button>
-            </div>
-            <div className="font-mono text-[11px] break-all text-emerald-800">
-              {shareUrl}
-            </div>
           </div>
         )}
 

@@ -274,10 +274,11 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
     const viewerSnap = viewerSnapRes.json as WorkspaceSnapshot;
     assert.equal(viewerSnap.role, "viewer");
     assert.equal(viewerSnap.redaction, "structural_only");
+    assert.equal(viewerSnap.share.viewSecret, undefined);
     assert.equal(viewerSnap.observations.length, 1);
     assert.equal(viewerSnap.observations[0].summary, "Benchmarked single-DO write latency at <2ms");
 
-    // Owner still sees both observations (including private)
+    // Owner sees both observations AND the persisted share viewSecret
     const ownerSnapRes = await reqJson(
       backend,
       "GET",
@@ -285,9 +286,44 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
       undefined,
       tokenA
     );
-    assert.equal((ownerSnapRes.json as WorkspaceSnapshot).observations.length, 2);
+    const ownerSnap = ownerSnapRes.json as WorkspaceSnapshot;
+    assert.equal(ownerSnap.observations.length, 2);
+    assert.equal(ownerSnap.share.enabled, true);
+    assert.equal(ownerSnap.share.viewSecret, viewSecret);
 
-    // Revoke share link -> immediately 403
+    // Exported JSON strips viewSecret so downloads never leak share links
+    const exportRes = await reqJson(
+      backend,
+      "GET",
+      `/api/workspaces/${wsId}/export?mode=full`,
+      undefined,
+      tokenA
+    );
+    assert.equal(exportRes.status, 200);
+    assert.equal((exportRes.json as WorkspaceSnapshot).share.viewSecret, undefined);
+
+    // Updating share mode preserves the existing link without rotating it
+    const updateModeRes = await reqJson(
+      backend,
+      "POST",
+      `/api/workspaces/${wsId}/share`,
+      { action: "enable", mode: "full" },
+      tokenA
+    );
+    assert.equal(updateModeRes.status, 200);
+    assert.equal(updateModeRes.json.viewSecret, viewSecret);
+
+    const viewerFullRes = await reqJson(
+      backend,
+      "GET",
+      `/api/share/${wsId}`,
+      undefined,
+      viewSecret
+    );
+    assert.equal(viewerFullRes.status, 200);
+    assert.equal((viewerFullRes.json as WorkspaceSnapshot).observations.length, 2);
+
+    // Revoke share link -> immediately 403 and clears stored viewSecret
     const revokeRes = await reqJson(
       backend,
       "POST",
@@ -296,6 +332,12 @@ test("end-to-end MCP workflow, human steering, pin conflicts, namespace isolatio
       tokenA
     );
     assert.equal(revokeRes.status, 200);
+
+    const ownerAfterRevoke = (
+      await reqJson(backend, "GET", `/api/workspaces/${wsId}`, undefined, tokenA)
+    ).json as WorkspaceSnapshot;
+    assert.equal(ownerAfterRevoke.share.enabled, false);
+    assert.equal(ownerAfterRevoke.share.viewSecret, undefined);
 
     const revokedAttempt = await reqJson(
       backend,

@@ -48,6 +48,7 @@ export interface EventLogEntry {
 export interface ShareInfo {
   enabled: boolean;
   mode: ShareRedactionMode;
+  viewSecret?: string;
 }
 
 export interface WorkspaceSnapshot {

@@ -656,15 +656,23 @@ export class WorkspaceEngine {
     viewSecret: string;
     mode: ShareRedactionMode;
   }> {
+    const existingHash = this.getMeta("view_secret_hash");
+    const existingSecret = this.getMeta("view_secret");
+    if (existingHash !== null) {
+      this.setMeta("share_mode", mode);
+      return { viewSecret: existingSecret ?? "", mode };
+    }
     const viewSecret = randomSecret(32);
     const hash = await sha256Hex(viewSecret);
     this.setMeta("view_secret_hash", hash);
+    this.setMeta("view_secret", viewSecret);
     this.setMeta("share_mode", mode);
     return { viewSecret, mode };
   }
 
   revokeShare(): void {
     this.deleteMeta("view_secret_hash");
+    this.deleteMeta("view_secret");
   }
 
   async verifyViewSecret(secret: string): Promise<{
@@ -769,6 +777,9 @@ export class WorkspaceEngine {
       share: {
         enabled: this.getMeta("view_secret_hash") !== null,
         mode: (this.getMeta("share_mode") as ShareRedactionMode) || "structural_only",
+        ...(role === "human" && this.getMeta("view_secret")
+          ? { viewSecret: this.getMeta("view_secret")! }
+          : {}),
       },
     };
   }

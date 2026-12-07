@@ -130,8 +130,8 @@ export class WorkspaceDO extends DurableObject<Env> {
     if (sockets.length === 0) return;
 
     let ownerPayload: string | null = null;
-    let viewerFullPayload: string | null = null;
-    let viewerRedactedPayload: string | null = null;
+    let viewerPayload: string | null = null;
+    const ownerSnap = this.engine.getSnapshot("human", "full");
 
     for (const ws of sockets) {
       const tags = this.ctx.getTags(ws);
@@ -141,26 +141,19 @@ export class WorkspaceDO extends DurableObject<Env> {
         if (!ownerPayload) {
           ownerPayload = JSON.stringify({
             type: "snapshot",
-            snapshot: this.engine.getSnapshot("human", "full"),
+            snapshot: ownerSnap,
           });
         }
         msg = ownerPayload;
-      } else if (tag === "viewer:full") {
-        if (!viewerFullPayload) {
-          viewerFullPayload = JSON.stringify({
-            type: "snapshot",
-            snapshot: this.engine.getSnapshot("viewer", "full"),
-          });
-        }
-        msg = viewerFullPayload;
       } else {
-        if (!viewerRedactedPayload) {
-          viewerRedactedPayload = JSON.stringify({
+        if (!ownerSnap.share.enabled) continue;
+        if (!viewerPayload) {
+          viewerPayload = JSON.stringify({
             type: "snapshot",
-            snapshot: this.engine.getSnapshot("viewer", "structural_only"),
+            snapshot: this.engine.getSnapshot("viewer", ownerSnap.share.mode),
           });
         }
-        msg = viewerRedactedPayload;
+        msg = viewerPayload;
       }
       try {
         ws.send(msg);

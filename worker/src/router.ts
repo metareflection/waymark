@@ -254,7 +254,11 @@ export async function handleApiRequest(
         url.searchParams.get("mode") === "full" ? "full" : "structural_only";
       const snap = await backend.getOwnerSnapshot(auth.nsId, wsId, mode);
       if (!snap) return json({ error: "Workspace not found" }, 404, cors);
-      return json(snap, 200, {
+      const exportSnap: WorkspaceSnapshot = {
+        ...snap,
+        share: { enabled: snap.share.enabled, mode: snap.share.mode },
+      };
+      return json(exportSnap, 200, {
         ...cors,
         "content-disposition": `attachment; filename="waymark-${wsId}-${mode}.json"`,
       });
@@ -276,8 +280,10 @@ export async function handleApiRequest(
         {
           enabled: true,
           mode: res.mode,
-          viewSecret: res.viewSecret,
-          shareUrl: `${url.origin}/v/${wsId}#k=${res.viewSecret}`,
+          viewSecret: res.viewSecret || undefined,
+          shareUrl: res.viewSecret
+            ? `${url.origin}/v/${wsId}#k=${res.viewSecret}`
+            : undefined,
         },
         200,
         cors
