@@ -25,6 +25,9 @@ the human follow progress and steer choices.
      leaves `rev` unchanged).
 
 2. **Record Options Before Committing**
+   - If candidate options depend on unverified assumptions, register them first
+     via `observe(..., addAssumptions: [...])` so you can attach their returned
+     `assumptionIds` in `fork`.
    - At a meaningful architectural, algorithmic, debugging, or proof choice,
      call `fork(workspaceId, expectedRev, question, options)` with 2+ concrete
      alternatives (including any `assumptionIds` each option relies on).
