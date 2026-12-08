@@ -1,8 +1,10 @@
 import {
+  PreconditionError,
   addAssumption,
   addOption,
   addSteer,
   backtrack,
+  can,
   canAddAssumption,
   canAddOption,
   canAddSteer,
@@ -26,21 +28,23 @@ import {
   setVeto,
   summarizeLandscape,
   wellFormed,
-  type ActorRole,
-  type AssumptionRecord,
-  type AssumptionStatus,
-  type AuthorRole,
-  type BacktrackDisposition,
-  type Cursor,
-  type DecisionRecord,
-  type Landscape,
-  type LandscapeSummary,
-  type OptId,
-  type OptionRecord,
-  type OptionStatus,
-  type SteerKind,
-  type SteerRecord,
-  type SteerStatus,
+} from "./landscape.guarded.js";
+import type {
+  ActorRole,
+  AssumptionRecord,
+  AssumptionStatus,
+  AuthorRole,
+  BacktrackDisposition,
+  Cursor,
+  DecisionRecord,
+  Landscape,
+  LandscapeSummary,
+  OptId,
+  OptionRecord,
+  OptionStatus,
+  SteerKind,
+  SteerRecord,
+  SteerStatus,
 } from "./landscape.js";
 
 export type LandscapeOp =
@@ -335,10 +339,12 @@ export function previewFalsifyAssumption(
 }
 
 export {
+  PreconditionError,
   addAssumption,
   addOption,
   addSteer,
   backtrack,
+  can,
   canAddAssumption,
   canAddOption,
   canAddSteer,
