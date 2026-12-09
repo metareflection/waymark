@@ -29,6 +29,7 @@ import {
   summarizeLandscape,
   wellFormed,
 } from "./landscape.guarded.js";
+import * as rawLandscape from "./landscape.js";
 import type {
   ActorRole,
   AssumptionRecord,
@@ -282,10 +283,76 @@ export function tryApply(
   return { applied: true, state: next };
 }
 
+function applyOpRaw(
+  state: Landscape,
+  role: ActorRole,
+  expectedRev: number,
+  op: LandscapeOp
+): Landscape {
+  switch (op.tag) {
+    case "add_assumption":
+      return rawLandscape.addAssumption(state, role, expectedRev);
+    case "set_assumption_status":
+      return rawLandscape.setAssumptionStatus(
+        state,
+        role,
+        expectedRev,
+        op.assumptionId,
+        op.status
+      );
+    case "add_option":
+      return rawLandscape.addOption(
+        state,
+        role,
+        expectedRev,
+        op.decisionId,
+        op.assumptionIds
+      );
+    case "choose_option":
+      return rawLandscape.chooseOption(state, role, expectedRev, op.optionId);
+    case "open_sub_decision":
+      return rawLandscape.openSubDecision(state, role, expectedRev);
+    case "backtrack":
+      return rawLandscape.backtrack(
+        state,
+        role,
+        expectedRev,
+        op.targetDepth,
+        op.disposition,
+        op.hasReason
+      );
+    case "reopen_option":
+      return rawLandscape.reopenOption(
+        state,
+        role,
+        expectedRev,
+        op.optionId,
+        op.hasNewEvidence
+      );
+    case "conclude":
+      return rawLandscape.conclude(state, role, expectedRev);
+    case "set_pin":
+      return rawLandscape.setPin(state, role, expectedRev, op.optionId, op.pinned);
+    case "set_veto":
+      return rawLandscape.setVeto(state, role, expectedRev, op.optionId, op.vetoed);
+    case "add_steer":
+      return rawLandscape.addSteer(state, role, expectedRev, op.kind, op.targetId);
+    case "resolve_steer":
+      return rawLandscape.resolveSteer(state, role, expectedRev, op.steerId);
+  }
+}
+
+/**
+ * Replays an event log from the verified initial landscape.
+ * Uses raw verified transitions internally because Dafny proves `initialLandscape()`
+ * is `wellFormed` and every transition preserves `wellFormed` (avoiding O(M^2)
+ * redundant re-checks on long event logs). External entry points (`applyOp`,
+ * `tryApply`, `previewFalsifyAssumption`, and exported transitions) remain guarded.
+ */
 export function replayEvents(events: EventEnvelope[]): Landscape {
-  let state = initialLandscape();
+  let state = rawLandscape.initialLandscape();
   for (const ev of events) {
-    state = applyOp(state, ev.role, ev.expectedRev, ev.op);
+    state = applyOpRaw(state, ev.role, ev.expectedRev, ev.op);
   }
   return state;
 }
