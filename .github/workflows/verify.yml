@@ -49,4 +49,4 @@ jobs:
         if: ${{ inputs.run_mutation }}
         run: npm run verify:quint:mutate
       - name: Check generated files are current
-        run: git diff --exit-code -- core/src/landscape.dfy.gen core/src/landscape.dfy core/src/landscape.guarded.ts specs/landscape.contracts.qnt
+        run: git diff --exit-code -- core/src/landscape.dfy.gen core/src/landscape.dfy specs/landscape.contracts.qnt
