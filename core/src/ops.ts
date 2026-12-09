@@ -1,3 +1,4 @@
+import * as guardedLandscape from "./landscape.guarded.js";
 import {
   PreconditionError,
   addAssumption,
@@ -126,7 +127,24 @@ export function canApply(
   }
 }
 
-export function applyOp(
+type TransitionImpl = Pick<
+  typeof rawLandscape,
+  | "addAssumption"
+  | "setAssumptionStatus"
+  | "addOption"
+  | "chooseOption"
+  | "openSubDecision"
+  | "backtrack"
+  | "reopenOption"
+  | "conclude"
+  | "setPin"
+  | "setVeto"
+  | "addSteer"
+  | "resolveSteer"
+>;
+
+function applyOpWith(
+  impl: TransitionImpl,
   state: Landscape,
   role: ActorRole,
   expectedRev: number,
@@ -134,9 +152,9 @@ export function applyOp(
 ): Landscape {
   switch (op.tag) {
     case "add_assumption":
-      return addAssumption(state, role, expectedRev);
+      return impl.addAssumption(state, role, expectedRev);
     case "set_assumption_status":
-      return setAssumptionStatus(
+      return impl.setAssumptionStatus(
         state,
         role,
         expectedRev,
@@ -144,7 +162,7 @@ export function applyOp(
         op.status
       );
     case "add_option":
-      return addOption(
+      return impl.addOption(
         state,
         role,
         expectedRev,
@@ -152,11 +170,11 @@ export function applyOp(
         op.assumptionIds
       );
     case "choose_option":
-      return chooseOption(state, role, expectedRev, op.optionId);
+      return impl.chooseOption(state, role, expectedRev, op.optionId);
     case "open_sub_decision":
-      return openSubDecision(state, role, expectedRev);
+      return impl.openSubDecision(state, role, expectedRev);
     case "backtrack":
-      return backtrack(
+      return impl.backtrack(
         state,
         role,
         expectedRev,
@@ -165,7 +183,7 @@ export function applyOp(
         op.hasReason
       );
     case "reopen_option":
-      return reopenOption(
+      return impl.reopenOption(
         state,
         role,
         expectedRev,
@@ -173,16 +191,25 @@ export function applyOp(
         op.hasNewEvidence
       );
     case "conclude":
-      return conclude(state, role, expectedRev);
+      return impl.conclude(state, role, expectedRev);
     case "set_pin":
-      return setPin(state, role, expectedRev, op.optionId, op.pinned);
+      return impl.setPin(state, role, expectedRev, op.optionId, op.pinned);
     case "set_veto":
-      return setVeto(state, role, expectedRev, op.optionId, op.vetoed);
+      return impl.setVeto(state, role, expectedRev, op.optionId, op.vetoed);
     case "add_steer":
-      return addSteer(state, role, expectedRev, op.kind, op.targetId);
+      return impl.addSteer(state, role, expectedRev, op.kind, op.targetId);
     case "resolve_steer":
-      return resolveSteer(state, role, expectedRev, op.steerId);
+      return impl.resolveSteer(state, role, expectedRev, op.steerId);
   }
+}
+
+export function applyOp(
+  state: Landscape,
+  role: ActorRole,
+  expectedRev: number,
+  op: LandscapeOp
+): Landscape {
+  return applyOpWith(guardedLandscape, state, role, expectedRev, op);
 }
 
 export function explainRejection(
@@ -283,65 +310,6 @@ export function tryApply(
   return { applied: true, state: next };
 }
 
-function applyOpRaw(
-  state: Landscape,
-  role: ActorRole,
-  expectedRev: number,
-  op: LandscapeOp
-): Landscape {
-  switch (op.tag) {
-    case "add_assumption":
-      return rawLandscape.addAssumption(state, role, expectedRev);
-    case "set_assumption_status":
-      return rawLandscape.setAssumptionStatus(
-        state,
-        role,
-        expectedRev,
-        op.assumptionId,
-        op.status
-      );
-    case "add_option":
-      return rawLandscape.addOption(
-        state,
-        role,
-        expectedRev,
-        op.decisionId,
-        op.assumptionIds
-      );
-    case "choose_option":
-      return rawLandscape.chooseOption(state, role, expectedRev, op.optionId);
-    case "open_sub_decision":
-      return rawLandscape.openSubDecision(state, role, expectedRev);
-    case "backtrack":
-      return rawLandscape.backtrack(
-        state,
-        role,
-        expectedRev,
-        op.targetDepth,
-        op.disposition,
-        op.hasReason
-      );
-    case "reopen_option":
-      return rawLandscape.reopenOption(
-        state,
-        role,
-        expectedRev,
-        op.optionId,
-        op.hasNewEvidence
-      );
-    case "conclude":
-      return rawLandscape.conclude(state, role, expectedRev);
-    case "set_pin":
-      return rawLandscape.setPin(state, role, expectedRev, op.optionId, op.pinned);
-    case "set_veto":
-      return rawLandscape.setVeto(state, role, expectedRev, op.optionId, op.vetoed);
-    case "add_steer":
-      return rawLandscape.addSteer(state, role, expectedRev, op.kind, op.targetId);
-    case "resolve_steer":
-      return rawLandscape.resolveSteer(state, role, expectedRev, op.steerId);
-  }
-}
-
 /**
  * Replays an event log from the verified initial landscape.
  * Uses raw verified transitions internally because Dafny proves `initialLandscape()`
@@ -352,7 +320,7 @@ function applyOpRaw(
 export function replayEvents(events: EventEnvelope[]): Landscape {
   let state = rawLandscape.initialLandscape();
   for (const ev of events) {
-    state = applyOpRaw(state, ev.role, ev.expectedRev, ev.op);
+    state = applyOpWith(rawLandscape, state, ev.role, ev.expectedRev, ev.op);
   }
   return state;
 }
